@@ -501,22 +501,29 @@ class _ProbeQueue:
 _PROBES = _ProbeQueue()
 
 
-def _fill_columns(file: Nautilus.FileInfo) -> None:
-    """Apply cached media columns for one file; queue a probe on a cache miss."""
+def _lookup(file: Nautilus.FileInfo) -> MediaInfo:
+    """Return cached media columns for one file, empty if none; queue a probe on a cache miss."""
     path = _local_path(file)
     if path is None:
-        return
+        return MediaInfo()
     try:
         stat_result = path.stat()
     except OSError:
-        return
+        return MediaInfo()
     key = str(path)
     mtime_ns, size = stat_result.st_mtime_ns, stat_result.st_size
     info = _CACHE.get(key, mtime_ns, size)
     if info is None:
         _PROBES.add(file, path, mtime_ns, size)
-        info = MediaInfo()
-    _apply(file, info)
+        return MediaInfo()
+    return info
+
+
+def _fill_columns(file: Nautilus.FileInfo) -> None:
+    """Set the media columns on every file, empty ones included."""
+    # Nautilus treats a missing value as equal to every other value when sorting, which
+    # scrambles the whole column; an empty string sorts first, as it should
+    _apply(file, _lookup(file))
 
 
 class MediaColumns(GObject.GObject, Nautilus.ColumnProvider, Nautilus.InfoProvider):
