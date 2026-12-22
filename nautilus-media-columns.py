@@ -58,6 +58,13 @@ COMMIT_DELAY_S = 2
 # In-process cache to avoid repeated SQLite hits while Nautilus is running
 MEM_CACHE_MAX = 2048
 
+# Nautilus sorts extension columns as plain text (strcmp), so "10:05" would come before
+# "9:00". Values are left-padded with spaces, which sort before digits, to these widths so
+# that text order matches numeric order. The columns are right-aligned, hiding the padding.
+SORT_WIDTH_DIMENSIONS = 5  # the width part, up to 99999 px
+SORT_WIDTH_DURATION = 9  # up to 999:59:59
+SORT_WIDTH_FRAMERATE = 4  # up to 9999 fps
+
 
 # Logging
 _LOG_DOMAIN = "nautilus-media-columns"
@@ -439,11 +446,24 @@ def _local_path(file: Nautilus.FileInfo) -> pathlib.Path | None:
     return path
 
 
+def _sortable(info: MediaInfo) -> MediaInfo:
+    """Pad values so that Nautilus's text sort orders them numerically (dimensions by width)."""
+    # Only the width is padded: padding the height would show as a gap after the "x"
+    width, x, height = info.dimensions.partition("x")
+    return MediaInfo(
+        dimensions=f"{width:>{SORT_WIDTH_DIMENSIONS}}{x}{height}" if info.dimensions else "",
+        duration=f"{info.duration:>{SORT_WIDTH_DURATION}}" if info.duration else "",
+        framerate=f"{info.framerate:>{SORT_WIDTH_FRAMERATE}}" if info.framerate else "",
+    )
+
+
 def _apply(file: Nautilus.FileInfo, info: MediaInfo) -> None:
     """Set the media column attributes on a Nautilus file."""
-    file.add_string_attribute("media_dimensions", info.dimensions)
-    file.add_string_attribute("media_duration", info.duration)
-    file.add_string_attribute("media_framerate", info.framerate)
+    # Padded only for display, so cached values stay plain and older caches need no migration
+    shown = _sortable(info)
+    file.add_string_attribute("media_dimensions", shown.dimensions)
+    file.add_string_attribute("media_duration", shown.duration)
+    file.add_string_attribute("media_framerate", shown.framerate)
 
 
 class _ProbeQueue:
@@ -515,18 +535,21 @@ class MediaColumns(GObject.GObject, Nautilus.ColumnProvider, Nautilus.InfoProvid
                 attribute="media_dimensions",
                 label="Dimensions",
                 description="Image/video dimensions",
+                xalign=1.0,  # right-aligned, like Size; hides the sort padding
             ),
             Nautilus.Column(
                 name="NautilusPython::media_duration",
                 attribute="media_duration",
                 label="Duration",
                 description="Video duration",
+                xalign=1.0,  # right-aligned, like Size; hides the sort padding
             ),
             Nautilus.Column(
                 name="NautilusPython::media_framerate",
                 attribute="media_framerate",
                 label="FPS",
                 description="Video framerate (FPS)",
+                xalign=1.0,  # right-aligned, like Size; hides the sort padding
             ),
         ]
 
