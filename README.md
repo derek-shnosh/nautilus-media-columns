@@ -15,6 +15,8 @@ Adds **Dimensions**, **Duration**, and **FPS** (Framerate) columns to Nautilus (
   - Videos: via GStreamer discoverer
 - **Duration** (videos)
 - **FPS (Framerate)** (videos, rounded to whole numbers)
+- **Numeric sorting**
+  - Sorting by any of the columns orders values numerically, not alphabetically (dimensions sort by width)
 - **Non-blocking**
   - Uncached files are probed during main-loop idle time; columns fill in progressively instead of freezing the window
 - **Persistent cache**
